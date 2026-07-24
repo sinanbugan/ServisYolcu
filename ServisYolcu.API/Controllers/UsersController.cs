@@ -47,7 +47,6 @@ public class UsersController : ControllerBase
     }
 
     [HttpPut("{id}/role")]
-    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<UserDto>> UpdateRole(int id, [FromBody] UpdateRoleDto dto)
     {
         var user = await _userService.UpdateUserRoleAsync(id, dto.Role);
@@ -55,7 +54,6 @@ public class UsersController : ControllerBase
     }
 
     [HttpDelete("{id}")]
-    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Deactivate(int id)
     {
         await _userService.DeactivateUserAsync(id);
