@@ -1,4 +1,8 @@
 <Solution>
+  <Folder Name="/tools/" />
+  <Folder Name="/tools/route-tester/">
+    <Project Path="tools/route-tester/RouteTester.csproj" />
+  </Folder>
   <Project Path="ServisYolcu.API/ServisYolcu.API.csproj" />
   <Project Path="ServisYolcu.Core/ServisYolcu.Core.csproj" />
   <Project Path="ServisYolcu.Infrastructure/ServisYolcu.Infrastructure.csproj" />

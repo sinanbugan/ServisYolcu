@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ServisYolcu.Core.DTOs.Route;
 using ServisYolcu.Core.Interfaces;
+using ServisYolcu.Core.DTOs.Trip;
 
 namespace ServisYolcu.API.Controllers;
 
@@ -11,10 +12,12 @@ namespace ServisYolcu.API.Controllers;
 public class RoutesController : ControllerBase
 {
     private readonly IRouteService _routeService;
+    private readonly ITripService _tripService;
 
-    public RoutesController(IRouteService routeService)
+    public RoutesController(IRouteService routeService, ITripService tripService)
     {
         _routeService = routeService;
+        _tripService = tripService;
     }
 
     [HttpGet]
@@ -35,11 +38,45 @@ public class RoutesController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,Driver")]
     public async Task<ActionResult<RouteDto>> Create([FromBody] CreateRouteDto dto)
     {
         var companyId = int.Parse(User.FindFirstValue("CompanyId")!);
         var route = await _routeService.CreateRouteAsync(companyId, dto);
+
+        // If the creator is a driver, create default trips for both directions.
+        if (User.IsInRole("Driver"))
+        {
+            var driverId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+            // sensible defaults for automatic trips; adjust if you prefer different values
+            var defaultSeats = 20;
+            var defaultDeparture = DateTime.UtcNow;
+
+            var forwardTrip = new CreateTripDto
+            {
+                RouteId = route.Id,
+                DepartureTime = defaultDeparture,
+                TotalSeats = defaultSeats,
+                DriverId = driverId
+            };
+
+            await _tripService.CreateTripAsync(driverId, forwardTrip);
+
+            if (route.ReverseRouteId.HasValue)
+            {
+                var returnTrip = new CreateTripDto
+                {
+                    RouteId = route.ReverseRouteId.Value,
+                    DepartureTime = defaultDeparture,
+                    TotalSeats = defaultSeats,
+                    DriverId = driverId
+                };
+
+                await _tripService.CreateTripAsync(driverId, returnTrip);
+            }
+        }
+
         return CreatedAtAction(nameof(GetById), new { id = route.Id }, route);
     }
 
