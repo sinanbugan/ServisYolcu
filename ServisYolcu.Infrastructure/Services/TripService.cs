@@ -48,7 +48,7 @@ public class TripService : ITripService
         var trip = await _context.Trips
             .Include(t => t.Route)
             .Include(t => t.Driver)
-            .FirstOrDefaultAsync(t => t.Id == id);
+            .FirstOrDefaultAsync(t => t.Id == id && t.IsActive);
 
         return trip is null ? null : MapToDto(trip);
     }
@@ -61,7 +61,7 @@ public class TripService : ITripService
             .Include(t => t.Driver)
             .Include(t => t.Reservations.Where(r => r.Status != ReservationStatus.Cancelled))
                 .ThenInclude(r => r.Passenger)
-            .FirstOrDefaultAsync(t => t.Id == id);
+            .FirstOrDefaultAsync(t => t.Id == id && t.IsActive);
 
         if (trip is null) return null;
 
@@ -312,7 +312,7 @@ public class TripService : ITripService
         var query = _context.Trips
             .Include(t => t.Route)
             .Include(t => t.Driver)
-            .Where(t => t.DriverId == driverId);
+            .Where(t => t.DriverId == driverId && t.IsActive);
 
         if (direction.HasValue)
             query = query.Where(t => t.Direction == direction.Value);
