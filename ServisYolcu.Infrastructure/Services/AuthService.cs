@@ -40,7 +40,7 @@ public class AuthService : IAuthService
             FirstName = dto.FirstName,
             LastName = dto.LastName,
             Email = dto.Email.ToLower(),
-            PhoneNumber = dto.PhoneNumber,
+            PhoneNumber = dto.PhoneNumber ?? string.Empty,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
             Role = dto.Role,
             CompanyId = company!.Id
@@ -60,7 +60,7 @@ public class AuthService : IAuthService
     public async Task<TokenResponseDto> LoginAsync(LoginDto dto)
     {
         var user = await _context.Users
-            .FirstOrDefaultAsync(u => u.Email == dto.Email.ToLower() && u.IsActive);
+            .FirstOrDefaultAsync(u => u.Email == dto.Email.ToLower() && u.IsActive && u.Company.IsActive);
 
         if (user is null || !BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
             throw new UnauthorizedAccessException("E-posta veya şifre hatalı.");
@@ -77,7 +77,7 @@ public class AuthService : IAuthService
         if (token is null || token.ExpiresAt < DateTime.UtcNow)
             throw new UnauthorizedAccessException("Geçersiz veya süresi dolmuş refresh token.");
 
-        if (!token.User.IsActive)
+        if (!token.User.IsActive || !await _context.Companies.AnyAsync(c => c.Id == token.User.CompanyId && c.IsActive))
             throw new UnauthorizedAccessException("Kullanıcı hesabı devre dışı.");
 
         token.IsRevoked = true;

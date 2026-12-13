@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using ServisYolcu.Infrastructure.Data;
 using ServisYolcu.Core.DTOs.Trip;
 using ServisYolcu.Core.Enums;
 using ServisYolcu.Core.Interfaces;
@@ -18,6 +20,8 @@ public class TripsController : ControllerBase
         _tripService = tripService;
     }
 
+    private int CompanyId => int.Parse(User.FindFirstValue("CompanyId")!);
+
     [HttpGet]
     [Authorize]
     public async Task<ActionResult<IEnumerable<TripDto>>> GetAvailable([FromQuery] TripDirection? direction)
@@ -34,8 +38,9 @@ public class TripsController : ControllerBase
     /// </remarks>
     [HttpGet("{id}")]
     [Authorize]
-    public async Task<ActionResult<TripDetailDto>> GetById(int id, [FromQuery] DateOnly? date)
+    public async Task<ActionResult<TripDetailDto>> GetById(int id, [FromQuery] DateOnly? date, [FromServices] AppDbContext db)
     {
+        if (!await db.Trips.AnyAsync(t => t.Id == id && t.Route.CompanyId == CompanyId)) return NotFound();
         var trip = await _tripService.GetTripDetailAsync(id, date);
         if (trip is null) return NotFound();
         return Ok(trip);
@@ -43,8 +48,9 @@ public class TripsController : ControllerBase
 
     [HttpPost]
     [Authorize(Roles = "Driver,Admin")]
-    public async Task<ActionResult<TripDto>> Create([FromBody] CreateTripDto dto)
+    public async Task<ActionResult<TripDto>> Create([FromBody] CreateTripDto dto, [FromServices] AppDbContext db)
     {
+        if (!await db.Routes.AnyAsync(r => r.Id == dto.RouteId && r.CompanyId == CompanyId)) return NotFound();
         var currentUserId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
         int driverId;
@@ -67,6 +73,9 @@ public class TripsController : ControllerBase
             // Fallback for any other allowed roles: use current user
             driverId = (dto.DriverId.HasValue && dto.DriverId.Value > 0) ? dto.DriverId.Value : currentUserId;
         }
+
+        if (!await db.Users.AnyAsync(u => u.Id == driverId && u.CompanyId == CompanyId
+            && u.Role == UserRole.Driver && u.IsActive)) return NotFound();
 
         var trip = await _tripService.CreateTripAsync(driverId, dto);
         return CreatedAtAction(nameof(GetById), new { id = trip.Id }, trip);

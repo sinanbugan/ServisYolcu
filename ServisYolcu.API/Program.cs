@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -48,6 +49,29 @@ builder.Services.AddAuthentication(options =>
 })
 .AddJwtBearer(options =>
 {
+    options.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = async context =>
+        {
+            var principal = context.Principal!;
+            if (!int.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)
+                || !int.TryParse(principal.FindFirstValue("CompanyId"), out var companyId))
+            {
+                context.Fail("Invalid account claims.");
+                return;
+            }
+
+            var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+            var account = await db.Users.AsNoTracking()
+                .Where(u => u.Id == userId && u.IsActive && u.CompanyId == companyId && u.Company.IsActive)
+                .Select(u => new { u.Role })
+                .SingleOrDefaultAsync(context.HttpContext.RequestAborted);
+
+            if (account is null || principal.FindFirstValue(ClaimTypes.Role) != account.Role.ToString())
+                context.Fail("Account access has changed.");
+        }
+    };
+
     options.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuer = true,

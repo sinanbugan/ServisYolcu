@@ -19,12 +19,14 @@ public class UsersController : ControllerBase
         _userService = userService;
     }
 
+    private int CompanyId => int.Parse(User.FindFirstValue("CompanyId")!);
+
     [HttpGet]
     [Authorize(Roles = "Admin")]
-    public async Task<ActionResult<IEnumerable<UserDto>>> GetAll()
+    public async Task<ActionResult<IEnumerable<UserDto>>> GetAll([FromQuery] int? companyId)
     {
-        var companyId = int.Parse(User.FindFirstValue("CompanyId")!);
-        var users = await _userService.GetAllUsersAsync(companyId);
+        if (CompanyId != 0 && companyId.HasValue && companyId.Value != CompanyId) return NotFound();
+        var users = await _userService.GetAllUsersAsync(companyId ?? CompanyId);
         return Ok(users);
     }
 
@@ -42,20 +44,31 @@ public class UsersController : ControllerBase
     public async Task<ActionResult<UserDto>> GetById(int id)
     {
         var user = await _userService.GetUserByIdAsync(id);
-        if (user is null) return NotFound();
+        if (user is null || (CompanyId != 0 && user.CompanyId != CompanyId)) return NotFound();
         return Ok(user);
     }
 
     [HttpPut("{id}/role")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<UserDto>> UpdateRole(int id, [FromBody] UpdateRoleDto dto)
     {
+        if (!Enum.IsDefined(dto.Role)) return BadRequest();
+        var target = await _userService.GetUserByIdAsync(id);
+        if (target is null || (CompanyId != 0 && target.CompanyId != CompanyId)) return NotFound();
+        if (CompanyId != 0 && (target.Role == UserRole.Admin || dto.Role == UserRole.Admin)) return Forbid();
+
         var user = await _userService.UpdateUserRoleAsync(id, dto.Role);
         return Ok(user);
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Deactivate(int id)
     {
+        var target = await _userService.GetUserByIdAsync(id);
+        if (target is null || (CompanyId != 0 && target.CompanyId != CompanyId)) return NotFound();
+        if (CompanyId != 0 && target.Role == UserRole.Admin) return Forbid();
+
         await _userService.DeactivateUserAsync(id);
         return NoContent();
     }

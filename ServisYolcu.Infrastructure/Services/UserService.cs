@@ -47,7 +47,8 @@ public class UserService : IUserService
             PhoneNumber = user.PhoneNumber,
             Role = user.Role,
             IsActive = user.IsActive,
-            CreatedAt = user.CreatedAt
+            CreatedAt = user.CreatedAt,
+            CompanyId = user.CompanyId
         };
     }
 
@@ -68,7 +69,8 @@ public class UserService : IUserService
             PhoneNumber = user.PhoneNumber,
             Role = user.Role,
             IsActive = user.IsActive,
-            CreatedAt = user.CreatedAt
+            CreatedAt = user.CreatedAt,
+            CompanyId = user.CompanyId
         };
     }
 

@@ -56,14 +56,14 @@ public class CompanyService : ICompanyService
         return MapToDto(company);
     }
 
-    public async Task<CompanyDto> UpdateAsync(int id, UpdateCompanyDto dto)
+    public async Task<CompanyDto> UpdateAsync(int id, UpdateCompanyDto dto, bool preserveCode = false)
     {
         var company = await _context.Companies.FirstOrDefaultAsync(c => c.Id == id)
             ?? throw new KeyNotFoundException("Şirket bulunamadı.");
 
         var normalizedName = NormalizeName(dto.Name);
         var normalizedCurrentName = NormalizeName(company.Name);
-        var companyCode = normalizedName == normalizedCurrentName
+        var companyCode = preserveCode || normalizedName == normalizedCurrentName
             ? company.CompanyCode
             : await GenerateUniqueCompanyCodeAsync(normalizedName, id);
 

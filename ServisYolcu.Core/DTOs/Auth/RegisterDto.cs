@@ -22,7 +22,7 @@ public class RegisterDto
     public string Password { get; set; } = string.Empty;
 
     [Phone]
-    public string PhoneNumber { get; set; } = string.Empty;
+    public string? PhoneNumber { get; set; }
 
     [Required]
     public UserRole Role { get; set; } = UserRole.Passenger;
